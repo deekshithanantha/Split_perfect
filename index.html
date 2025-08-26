@@ -59,7 +59,7 @@
 </head>
 <body class="bg-gray-900 text-white flex flex-col items-center justify-center min-h-screen p-4">
 
-    <div class="w-full max-w-5xl bg-gray-800 rounded-2xl shadow-2xl p-6 md:p-8 space-y-8">
+    <div class="w-full max-w-5xl bg-gray-800 rounded-2xl shadow-2xl p-4 sm:p-6 md:p-8 space-y-8">
         
         <!-- Header -->
         <div class="text-center relative">
@@ -71,7 +71,7 @@
         </div>
 
         <!-- Input Form -->
-        <div class="bg-gray-700 p-6 rounded-xl space-y-4">
+        <div class="bg-gray-700 p-4 sm:p-6 rounded-xl space-y-4">
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="tourStep-itemInputs">
                 <div>
                     <label for="itemDescription" class="block text-sm font-medium text-gray-300 mb-1">Item / Bill Description</label>
@@ -85,7 +85,7 @@
             
             <!-- Person Selection Table -->
             <div>
-                <div class="flex justify-between items-center mb-2">
+                <div class="flex flex-col sm:flex-row justify-between items-center mb-2 gap-2">
                     <p class="block text-sm font-medium text-gray-300">Select who is included:</p>
                     <div class="flex gap-2" id="tourStep-managePeople">
                         <button id="addPersonBtn" class="text-xs bg-blue-600 hover:bg-blue-500 text-white font-semibold py-1 px-3 rounded-full btn">+</button>
@@ -93,8 +93,9 @@
                         <button id="selectAllBtn" class="text-xs bg-gray-600 hover:bg-gray-500 text-cyan-300 font-semibold py-1 px-3 rounded-full btn">Select All</button>
                     </div>
                 </div>
+                <!-- On mobile, this table can be scrolled horizontally if many people are added -->
                 <div class="overflow-x-auto">
-                    <table class="w-full text-center">
+                    <table class="w-full text-center min-w-[500px] sm:min-w-full">
                         <thead class="bg-gray-800">
                             <tr id="nameRow" data-tour-step="editNames">
                                 <th class="p-3 text-left text-sm font-semibold text-gray-300 uppercase tracking-wider">Name</th>
@@ -142,7 +143,7 @@
 
             <div class="flex flex-col sm:flex-row justify-between items-center gap-4" data-tour-step="finalActions">
                 <h2 class="text-2xl font-semibold">Totals</h2>
-                <div class="flex gap-2">
+                <div class="flex flex-wrap justify-center gap-2">
                     <button id="calculateBtn" class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-5 rounded-lg btn">Calculate</button>
                     <button id="downloadPdfBtn" class="bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 px-5 rounded-lg btn hidden">Download PDF</button>
                     <button id="clearBtn" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-5 rounded-lg btn">Clear All</button>
@@ -167,7 +168,7 @@
     <!-- Interactive Tour Elements -->
     <div id="tourOverlay" class="fixed inset-0 z-[10000] hidden">
         <div id="tourHighlighter"></div>
-        <div id="tourTooltip" class="w-80">
+        <div id="tourTooltip" class="w-full max-w-xs sm:w-80">
             <div class="bg-gray-700 rounded-lg shadow-xl p-4 text-white">
                 <h3 id="tourTitle" class="font-bold text-lg text-cyan-400 mb-2"></h3>
                 <p id="tourContent" class="text-sm text-gray-300"></p>
