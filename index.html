@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>House Bill Splitter</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- jsPDF Libraries for PDF Generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Custom styles for better visual appeal */
+        .table-header-input {
+            background-color: transparent;
+            border: none;
+            font-weight: 600;
+            text-align: center;
+            width: 100%;
+            padding: 0.5rem;
+            border-radius: 0.375rem;
+            transition: background-color 0.2s ease-in-out;
+        }
+        .table-header-input:focus {
+            outline: none;
+            background-color: rgba(255, 255, 255, 0.1);
+        }
+        .btn {
+            transition: all 0.2s ease-in-out;
+        }
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+        }
+        .item-row:hover {
+            background-color: #374151; /* A slightly lighter gray for hover */
+        }
+        /* Interactive Tour Styles */
+        #tourOverlay {
+            transition: opacity 0.3s ease-in-out;
+        }
+        #tourHighlighter {
+            position: absolute;
+            border-radius: 8px;
+            box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.7);
+            border: 2px solid #06b6d4; /* cyan-500 */
+            transition: all 0.4s ease-in-out;
+            pointer-events: none; /* Allows clicks to pass through */
+        }
+        #tourTooltip {
+            position: absolute;
+            transition: all 0.4s ease-in-out;
+            z-index: 10001;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white flex flex-col items-center justify-center min-h-screen p-4">
+
+    <div class="w-full max-w-5xl bg-gray-800 rounded-2xl shadow-2xl p-6 md:p-8 space-y-8">
+        
+        <!-- Header -->
+        <div class="text-center relative">
+            <h1 class="text-3xl md:text-4xl font-bold text-cyan-400">House Bill Splitter</h1>
+            <p class="text-gray-400 mt-2">Easily split shared expenses among housemates.</p>
+            <button id="helpBtn" class="absolute top-0 right-0 bg-gray-700 hover:bg-gray-600 text-white font-bold py-2 px-4 rounded-lg btn">
+                Help
+            </button>
+        </div>
+
+        <!-- Input Form -->
+        <div class="bg-gray-700 p-6 rounded-xl space-y-4">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="tourStep-itemInputs">
+                <div>
+                    <label for="itemDescription" class="block text-sm font-medium text-gray-300 mb-1">Item / Bill Description</label>
+                    <input type="text" id="itemDescription" placeholder="e.g., Electricity Bill" class="w-full bg-gray-800 border border-gray-600 rounded-lg px-4 py-2 focus:ring-2 focus:ring-cyan-500 focus:outline-none">
+                </div>
+                <div>
+                    <label for="itemCost" class="block text-sm font-medium text-gray-300 mb-1">Total Cost ($)</label>
+                    <input type="number" id="itemCost" placeholder="e.g., 120.50" min="0" step="0.01" class="w-full bg-gray-800 border border-gray-600 rounded-lg px-4 py-2 focus:ring-2 focus:ring-cyan-500 focus:outline-none">
+                </div>
+            </div>
+            
+            <!-- Person Selection Table -->
+            <div>
+                <div class="flex justify-between items-center mb-2">
+                    <p class="block text-sm font-medium text-gray-300">Select who is included:</p>
+                    <div class="flex gap-2" id="tourStep-managePeople">
+                        <button id="addPersonBtn" class="text-xs bg-blue-600 hover:bg-blue-500 text-white font-semibold py-1 px-3 rounded-full btn">+</button>
+                        <button id="removePersonBtn" class="text-xs bg-red-600 hover:bg-red-500 text-white font-semibold py-1 px-3 rounded-full btn">-</button>
+                        <button id="selectAllBtn" class="text-xs bg-gray-600 hover:bg-gray-500 text-cyan-300 font-semibold py-1 px-3 rounded-full btn">Select All</button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-center">
+                        <thead class="bg-gray-800">
+                            <tr id="nameRow" data-tour-step="editNames">
+                                <th class="p-3 text-left text-sm font-semibold text-gray-300 uppercase tracking-wider">Name</th>
+                                <!-- Editable names -->
+                                <th class="p-3"><input type="text" data-person-id="1" value="Deekshith" class="table-header-input text-cyan-400"></th>
+                                <th class="p-3"><input type="text" data-person-id="2" value="Suhas" class="table-header-input text-green-400"></th>
+                                <th class="p-3"><input type="text" data-person-id="3" value="Shastry" class="table-header-input text-yellow-400"></th>
+                                <th class="p-3"><input type="text" data-person-id="4" value="Amith" class="table-header-input text-pink-400"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr id="checkboxRow" data-tour-step="selectPeople">
+                                <td class="p-3 text-left font-medium">Include?</td>
+                                <!-- Checkboxes -->
+                                <td class="p-3"><input type="checkbox" data-person-id="1" class="h-5 w-5 rounded text-cyan-500 bg-gray-600 border-gray-500 focus:ring-cyan-500"></td>
+                                <td class="p-3"><input type="checkbox" data-person-id="2" class="h-5 w-5 rounded text-green-500 bg-gray-600 border-gray-500 focus:ring-green-500"></td>
+                                <td class="p-3"><input type="checkbox" data-person-id="3" class="h-5 w-5 rounded text-yellow-500 bg-gray-600 border-gray-500 focus:ring-yellow-500"></td>
+                                <td class="p-3"><input type="checkbox" data-person-id="4" class="h-5 w-5 rounded text-pink-500 bg-gray-600 border-gray-500 focus:ring-pink-500"></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Action Button -->
+            <button id="addItemBtn" class="w-full bg-cyan-600 hover:bg-cyan-700 text-white font-bold py-3 px-4 rounded-lg btn" data-tour-step="addItem">
+                Add Item to List
+            </button>
+        </div>
+
+        <!-- Bill Items List -->
+        <div class="space-y-4" data-tour-step="itemsList">
+            <h2 class="text-2xl font-semibold border-b-2 border-gray-700 pb-2">Bill Items</h2>
+            <div id="itemsList" class="space-y-3 max-h-60 overflow-y-auto pr-2">
+                <p class="text-gray-500 text-center" id="noItemsText">No items added yet.</p>
+            </div>
+        </div>
+        
+        <!-- Tax and Totals Section -->
+        <div>
+            <div class="mb-6 bg-gray-700 p-4 rounded-xl" data-tour-step="addTax">
+                 <label for="totalTax" class="block text-sm font-medium text-gray-300 mb-1">Total Tax ($)</label>
+                 <input type="number" id="totalTax" placeholder="e.g., 15.75" min="0" step="0.01" class="w-full bg-gray-800 border border-gray-600 rounded-lg px-4 py-2 focus:ring-2 focus:ring-green-500 focus:outline-none">
+            </div>
+
+            <div class="flex flex-col sm:flex-row justify-between items-center gap-4" data-tour-step="finalActions">
+                <h2 class="text-2xl font-semibold">Totals</h2>
+                <div class="flex gap-2">
+                    <button id="calculateBtn" class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-5 rounded-lg btn">Calculate</button>
+                    <button id="downloadPdfBtn" class="bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 px-5 rounded-lg btn hidden">Download PDF</button>
+                    <button id="clearBtn" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-5 rounded-lg btn">Clear All</button>
+                </div>
+            </div>
+            
+            <div id="billSummary" class="mt-4"></div>
+            <div id="totals" class="mt-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"></div>
+        </div>
+    </div>
+
+    <!-- Creator Footer -->
+    <footer class="text-center py-6">
+        <p class="text-gray-500 text-sm">
+            Created by 
+            <a href="https://deekshithanantha.github.io/Deekshith-Anantha.github.io/" target="_blank" class="font-semibold text-cyan-400 hover:text-cyan-300 transition">Deekshith Anantha</a> | 
+            <a href="https://github.com/deekshithanantha" target="_blank" class="text-gray-400 hover:text-white transition">GitHub</a> | 
+            <a href="https://www.linkedin.com/in/deekshith-anantha-a496921b7/" target="_blank" class="text-gray-400 hover:text-white transition">LinkedIn</a>
+        </p>
+    </footer>
+
+    <!-- Interactive Tour Elements -->
+    <div id="tourOverlay" class="fixed inset-0 z-[10000] hidden">
+        <div id="tourHighlighter"></div>
+        <div id="tourTooltip" class="w-80">
+            <div class="bg-gray-700 rounded-lg shadow-xl p-4 text-white">
+                <h3 id="tourTitle" class="font-bold text-lg text-cyan-400 mb-2"></h3>
+                <p id="tourContent" class="text-sm text-gray-300"></p>
+                <div class="flex justify-between items-center mt-4">
+                    <span id="tourStepCounter" class="text-xs text-gray-500"></span>
+                    <div class="flex gap-2">
+                        <button id="tourPrevBtn" class="text-xs bg-gray-600 hover:bg-gray-500 font-semibold py-1 px-3 rounded-full btn">Prev</button>
+                        <button id="tourNextBtn" class="text-xs bg-cyan-600 hover:bg-cyan-500 font-semibold py-1 px-3 rounded-full btn">Next</button>
+                        <button id="tourEndBtn" class="text-xs bg-red-600 hover:bg-red-500 font-semibold py-1 px-3 rounded-full btn">End Tour</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        // --- DOM Element References ---
+        const itemDescriptionInput = document.getElementById('itemDescription');
+        const itemCostInput = document.getElementById('itemCost');
+        const totalTaxInput = document.getElementById('totalTax');
+        const nameRow = document.getElementById('nameRow');
+        const checkboxRow = document.getElementById('checkboxRow');
+        const addItemBtn = document.getElementById('addItemBtn');
+        const calculateBtn = document.getElementById('calculateBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const selectAllBtn = document.getElementById('selectAllBtn');
+        const addPersonBtn = document.getElementById('addPersonBtn');
+        const removePersonBtn = document.getElementById('removePersonBtn');
+        const downloadPdfBtn = document.getElementById('downloadPdfBtn');
+        const itemsListDiv = document.getElementById('itemsList');
+        const totalsDiv = document.getElementById('totals');
+        const billSummaryDiv = document.getElementById('billSummary');
+        const helpBtn = document.getElementById('helpBtn');
+        
+        // Tour Elements
+        const tourOverlay = document.getElementById('tourOverlay');
+        const tourHighlighter = document.getElementById('tourHighlighter');
+        const tourTooltip = document.getElementById('tourTooltip');
+        const tourTitle = document.getElementById('tourTitle');
+        const tourContent = document.getElementById('tourContent');
+        const tourStepCounter = document.getElementById('tourStepCounter');
+        const tourPrevBtn = document.getElementById('tourPrevBtn');
+        const tourNextBtn = document.getElementById('tourNextBtn');
+        const tourEndBtn = document.getElementById('tourEndBtn');
+
+
+        // --- State ---
+        let billItems = [];
+        let personCount = 4;
+        const colors = ['cyan', 'green', 'yellow', 'pink', 'purple', 'indigo', 'red', 'orange'];
+        let lastCalculationData = {}; // To store data for PDF generation
+        let currentTourStep = 0;
+
+        // --- Dynamic Element Getters ---
+        const getNameInputs = () => document.querySelectorAll('#nameRow input');
+        const getCheckboxes = () => document.querySelectorAll('#checkboxRow input[type="checkbox"]');
+
+        // --- Functions ---
+
+        /**
+         * Renders the list of bill items in the UI.
+         */
+        function renderItems() {
+            itemsListDiv.innerHTML = '';
+            const nameInputs = getNameInputs();
+
+            if (billItems.length === 0) {
+                itemsListDiv.innerHTML = '<p class="text-gray-500 text-center" id="noItemsText">No items added yet.</p>';
+                return;
+            }
+
+            const textColors = colors.map(c => `text-${c}-400`);
+
+            billItems.forEach((item, index) => {
+                let includedPeople;
+                const numIncluded = item.included.filter(Boolean).length;
+
+                if (numIncluded === nameInputs.length) {
+                    includedPeople = '<span class="font-medium">ALL</span>';
+                } else {
+                    includedPeople = item.included.map((isIncluded, i) => {
+                        if (isIncluded && nameInputs[i]) {
+                            const name = nameInputs[i].value.split(' ')[0];
+                            const colorClass = textColors[i % textColors.length];
+                            return `<span class="${colorClass} font-medium">${name}</span>`;
+                        }
+                        return null;
+                    }).filter(Boolean).join(', ');
+                }
+
+                const itemElement = document.createElement('div');
+                itemElement.className = 'item-row flex justify-between items-center bg-gray-700 p-3 rounded-lg';
+                itemElement.innerHTML = `
+                    <div>
+                        <p class="font-semibold">${item.description}</p>
+                        <p class="text-sm text-gray-400">Split between: ${includedPeople}</p>
+                    </div>
+                    <div class="text-right">
+                        <p class="font-bold text-lg text-cyan-400">$${item.cost.toFixed(2)}</p>
+                        <button class="text-xs text-red-400 hover:text-red-300" onclick="removeItem(${index})">Remove</button>
+                    </div>
+                `;
+                itemsListDiv.appendChild(itemElement);
+            });
+        }
+
+        /**
+         * Adds a new item to the bill list.
+         */
+        function addItem() {
+            const description = itemDescriptionInput.value.trim();
+            const cost = parseFloat(itemCostInput.value);
+            const checkboxes = getCheckboxes();
+            const included = Array.from(checkboxes).map(cb => cb.checked);
+            const numIncluded = included.filter(Boolean).length;
+
+            if (!description || isNaN(cost) || cost <= 0 || numIncluded === 0) {
+                alert('Please ensure description, a valid cost, and at least one person are provided.');
+                return;
+            }
+
+            billItems.push({ description, cost, included });
+
+            renderItems();
+            itemDescriptionInput.value = '';
+            itemCostInput.value = '';
+            checkboxes.forEach(cb => cb.checked = false);
+            selectAllBtn.textContent = 'Select All';
+            itemDescriptionInput.focus();
+        }
+
+        /**
+         * Removes an item from the bill list by its index.
+         */
+        function removeItem(index) {
+            billItems.splice(index, 1);
+            renderItems();
+            if (totalsDiv.innerHTML !== '' || billSummaryDiv.innerHTML !== '') {
+                calculateTotals();
+            }
+        }
+        
+        /**
+         * Calculates and displays the total amount each person owes.
+         */
+        function calculateTotals() {
+            const nameInputs = getNameInputs();
+            const numPeople = nameInputs.length;
+            const subTotals = Array(numPeople).fill(0);
+            
+            billItems.forEach(item => {
+                const numIncluded = item.included.filter(Boolean).length;
+                if (numIncluded > 0) {
+                    const costPerPerson = item.cost / numIncluded;
+                    item.included.forEach((isIncluded, i) => {
+                        if (isIncluded) {
+                            subTotals[i] += costPerPerson;
+                        }
+                    });
+                }
+            });
+
+            const totalTax = parseFloat(totalTaxInput.value) || 0;
+            const grandSubTotal = billItems.reduce((sum, item) => sum + item.cost, 0);
+            const grandTotal = grandSubTotal + totalTax;
+
+            billSummaryDiv.innerHTML = `
+                <div class="bg-gray-700 p-4 rounded-lg flex flex-col sm:flex-row justify-between items-center gap-3 text-center sm:text-left">
+                    <div><span class="text-gray-400">Items Subtotal: </span><span class="font-bold text-lg">$${grandSubTotal.toFixed(2)}</span></div>
+                    <div><span class="text-gray-400">Total Tax: </span><span class="font-bold text-lg">$${totalTax.toFixed(2)}</span></div>
+                    <div class="border-t sm:border-t-0 sm:border-l border-gray-600 mt-2 sm:mt-0 pt-2 sm:pt-0 sm:pl-4"><span class="text-gray-400">Grand Total: </span><span class="font-bold text-xl text-green-400">$${grandTotal.toFixed(2)}</span></div>
+                </div>`;
+
+            totalsDiv.innerHTML = '';
+            const borderColors = colors.map(c => `border-${c}-500`);
+            const grandSubTotalForTaxCalc = subTotals.reduce((sum, current) => sum + current, 0);
+            
+            lastCalculationData.people = []; // Reset for new calculation
+
+            nameInputs.forEach((nameInput, i) => {
+                const individualSubTotal = subTotals[i];
+                const taxShare = grandSubTotalForTaxCalc > 0 ? (individualSubTotal / grandSubTotalForTaxCalc) * totalTax : 0;
+                const finalTotal = individualSubTotal + taxShare;
+
+                // Store data for PDF
+                lastCalculationData.people.push({
+                    name: nameInput.value,
+                    subtotal: individualSubTotal.toFixed(2),
+                    tax: taxShare.toFixed(2),
+                    total: finalTotal.toFixed(2)
+                });
+
+                const totalElement = document.createElement('div');
+                totalElement.className = `bg-gray-700 p-4 rounded-lg border-l-4 ${borderColors[i % borderColors.length]}`;
+                totalElement.innerHTML = `
+                    <p class="text-sm text-gray-400">${nameInput.value}</p>
+                    <p class="text-2xl font-bold">$${finalTotal.toFixed(2)}</p>
+                    <p class="text-xs text-gray-500">Subtotal: $${individualSubTotal.toFixed(2)} + Tax: $${taxShare.toFixed(2)}</p>
+                `;
+                totalsDiv.appendChild(totalElement);
+            });
+
+            // Store summary data for PDF
+            lastCalculationData.summary = {
+                subtotal: grandSubTotal.toFixed(2),
+                tax: totalTax.toFixed(2),
+                total: grandTotal.toFixed(2)
+            };
+
+            downloadPdfBtn.classList.remove('hidden');
+        }
+        
+        /**
+         * Clears all items, totals, and resets the form.
+         */
+        function clearAll() {
+            billItems = [];
+            renderItems();
+            totalsDiv.innerHTML = '';
+            billSummaryDiv.innerHTML = '';
+            itemDescriptionInput.value = '';
+            itemCostInput.value = '';
+            totalTaxInput.value = '';
+            getCheckboxes().forEach(cb => cb.checked = false);
+            selectAllBtn.textContent = 'Select All';
+            downloadPdfBtn.classList.add('hidden');
+            lastCalculationData = {};
+        }
+
+        /**
+         * Toggles all checkboxes between selected and deselected.
+         */
+        function toggleSelectAll() {
+            const shouldSelect = selectAllBtn.textContent === 'Select All';
+            getCheckboxes().forEach(cb => cb.checked = shouldSelect);
+            selectAllBtn.textContent = shouldSelect ? 'Deselect All' : 'Select All';
+        }
+
+        /**
+         * Adds a new person column to the table.
+         */
+        function addPerson() {
+            personCount++;
+            const color = colors[(personCount - 1) % colors.length];
+
+            const nameHeader = document.createElement('th');
+            nameHeader.className = 'p-3';
+            nameHeader.innerHTML = `<input type="text" data-person-id="${personCount}" value="Person ${personCount}" class="table-header-input text-${color}-400">`;
+            nameRow.appendChild(nameHeader);
+
+            const checkboxCell = document.createElement('td');
+            checkboxCell.className = 'p-3';
+            checkboxCell.innerHTML = `<input type="checkbox" data-person-id="${personCount}" class="h-5 w-5 rounded text-${color}-500 bg-gray-600 border-gray-500 focus:ring-${color}-500">`;
+            checkboxRow.appendChild(checkboxCell);
+        }
+
+        /**
+         * Removes the last person column from the table.
+         */
+        function removePerson() {
+            if (personCount > 1) {
+                nameRow.lastElementChild.remove();
+                checkboxRow.lastElementChild.remove();
+                personCount--;
+
+                billItems.forEach(item => {
+                    if (item.included.length > personCount) {
+                        item.included.pop();
+                    }
+                });
+                renderItems();
+                if (totalsDiv.innerHTML) calculateTotals();
+            }
+        }
+
+        /**
+         * Generates and downloads a PDF of the bill summary.
+         */
+        function downloadPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            const nameInputs = getNameInputs();
+
+            doc.setFontSize(20);
+            doc.text("Bill Split Summary", 14, 22);
+            doc.setFontSize(12);
+            doc.text(`Date: ${new Date().toLocaleDateString()}`, 14, 30);
+
+            // Bill Items Table
+            const itemTableBody = billItems.map(item => {
+                let includedNames;
+                const numIncluded = item.included.filter(Boolean).length;
+                if (numIncluded === nameInputs.length) {
+                    includedNames = "ALL";
+                } else {
+                    includedNames = item.included
+                        .map((inc, i) => inc ? nameInputs[i].value : null)
+                        .filter(Boolean)
+                        .join(', ');
+                }
+                return [item.description, `$${item.cost.toFixed(2)}`, includedNames];
+            });
+
+            doc.autoTable({
+                head: [['Item Description', 'Cost', 'Split Between']],
+                body: itemTableBody,
+                startY: 40,
+                headStyles: { fillColor: [41, 128, 185] },
+            });
+
+            // Totals Table
+            const totalsTableBody = lastCalculationData.people.map(p => [p.name, `$${p.subtotal}`, `$${p.tax}`, `$${p.total}`]);
+            
+            doc.autoTable({
+                head: [['Name', 'Subtotal', 'Tax Share', 'Grand Total']],
+                body: totalsTableBody,
+                startY: doc.autoTable.previous.finalY + 15,
+                headStyles: { fillColor: [39, 174, 96] },
+                didDrawPage: (data) => {
+                    // Add overall summary at the end
+                    doc.setFontSize(12);
+                    const finalY = doc.autoTable.previous.finalY;
+                    doc.text(`Items Subtotal: $${lastCalculationData.summary.subtotal}`, 14, finalY + 10);
+                    doc.text(`Total Tax: $${lastCalculationData.summary.tax}`, 14, finalY + 17);
+                    doc.setFontSize(14);
+                    doc.setFont(undefined, 'bold');
+                    doc.text(`Grand Total: $${lastCalculationData.summary.total}`, 14, finalY + 24);
+                }
+            });
+
+            doc.save('bill-split-summary.pdf');
+        }
+
+        // --- Interactive Tour Logic ---
+        const tourSteps = [
+            { selector: '#tourStep-itemInputs', title: '1. Enter Item Details', content: 'Start by entering the name of the bill or item and its total cost here.' },
+            { selector: '#tourStep-managePeople', title: '2. Manage People', content: 'Use the "+" and "-" buttons to add or remove people from the bill. "Select All" is a quick way to include everyone.' },
+            { selector: '[data-tour-step="editNames"]', title: '3. Edit Names', content: 'Click on any name to personalize it for your group.' },
+            { selector: '[data-tour-step="selectPeople"]', title: '4. Select Who\'s Included', content: 'For each item, tick the checkboxes to select who is splitting the cost.' },
+            { selector: '[data-tour-step="addItem"]', title: '5. Add to List', content: 'Once the details are filled and people are selected, click here to add the item to the bill.' },
+            { selector: '[data-tour-step="itemsList"]', title: '6. Review Items', content: 'All your added items will appear here. You can review them or remove them if needed.' },
+            { selector: '[data-tour-step="addTax"]', title: '7. Add Tax', content: 'If there\'s a tax amount to be split, enter the total tax value here.' },
+            { selector: '[data-tour-step="finalActions"]', title: '8. Calculate & Finalize', content: 'Click "Calculate" to see the totals. Afterwards, you can download a PDF summary or "Clear All" to start over.' }
+        ];
+
+        function showTourStep(index) {
+            const step = tourSteps[index];
+            const targetElement = document.querySelector(step.selector);
+            if (!targetElement) {
+                console.warn(`Tour element not found: ${step.selector}`);
+                return;
+            }
+            
+            const rect = targetElement.getBoundingClientRect();
+            
+            tourHighlighter.style.width = `${rect.width + 12}px`;
+            tourHighlighter.style.height = `${rect.height + 12}px`;
+            tourHighlighter.style.top = `${rect.top - 6}px`;
+            tourHighlighter.style.left = `${rect.left - 6}px`;
+
+            tourTitle.textContent = step.title;
+            tourContent.textContent = step.content;
+            tourStepCounter.textContent = `Step ${index + 1} of ${tourSteps.length}`;
+
+            // Position tooltip
+            const tooltipRect = tourTooltip.getBoundingClientRect();
+            let top = rect.bottom + 15;
+            if (top + tooltipRect.height > window.innerHeight) {
+                top = rect.top - tooltipRect.height - 15;
+            }
+            let left = rect.left + (rect.width / 2) - (tooltipRect.width / 2);
+            if (left < 10) left = 10;
+            if (left + tooltipRect.width > window.innerWidth) {
+                left = window.innerWidth - tooltipRect.width - 10;
+            }
+            
+            tourTooltip.style.top = `${top}px`;
+            tourTooltip.style.left = `${left}px`;
+
+            // Update buttons
+            tourPrevBtn.style.display = index === 0 ? 'none' : 'block';
+            tourNextBtn.textContent = index === tourSteps.length - 1 ? 'Finish' : 'Next';
+        }
+
+        function startTour() {
+            currentTourStep = 0;
+            tourOverlay.classList.remove('hidden');
+            showTourStep(currentTourStep);
+        }
+
+        function endTour() {
+            tourOverlay.classList.add('hidden');
+        }
+        
+        function nextTourStep() {
+            if (currentTourStep < tourSteps.length - 1) {
+                currentTourStep++;
+                showTourStep(currentTourStep);
+            } else {
+                endTour();
+            }
+        }
+
+        function prevTourStep() {
+            if (currentTourStep > 0) {
+                currentTourStep--;
+                showTourStep(currentTourStep);
+            }
+        }
+
+
+        // --- Event Listeners ---
+        addItemBtn.addEventListener('click', addItem);
+        calculateBtn.addEventListener('click', calculateTotals);
+        clearBtn.addEventListener('click', clearAll);
+        selectAllBtn.addEventListener('click', toggleSelectAll);
+        addPersonBtn.addEventListener('click', addPerson);
+        removePersonBtn.addEventListener('click', removePerson);
+        downloadPdfBtn.addEventListener('click', downloadPDF);
+        helpBtn.addEventListener('click', startTour);
+        
+        // Tour listeners
+        tourNextBtn.addEventListener('click', nextTourStep);
+        tourPrevBtn.addEventListener('click', prevTourStep);
+        tourEndBtn.addEventListener('click', endTour);
+        
+        itemCostInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') addItem();
+        });
+
+        // --- Initial Render ---
+        renderItems();
+
+    </script>
+</body>
+</html>
